@@ -91,6 +91,8 @@ def _build_drop_info(
         lexer_shape=lexer_shape,
         extra_token_ids=extra_token_ids,
     )
+    if len(_DROP_INFO_CACHE) >= 64:
+        _DROP_INFO_CACHE.clear()
     _DROP_INFO_CACHE[_ck] = res
     return res
 

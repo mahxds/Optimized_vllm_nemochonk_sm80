@@ -371,9 +371,9 @@ class MTPSpeculator(TargetDependentARSpeculator):
         return self.draft_tokens[:num_reqs]
 
     def draft_logits_spec(self, vllm_config):
-        # Fast MXFP8/BF16 MTP draft head produces bfloat16 logits; store cache in
-        # bfloat16 to match gumbel_sample dtype and halve cache bandwidth.
-        return torch.bfloat16, 0.0
+        # Match fast draft head output dtype (bfloat16 on BF16 models) to avoid
+        # gumbel_sample dtype mismatch and halve draft-logit cache bandwidth.
+        return vllm_config.model_config.dtype, 0.0
 
     def compute_draft_logits(
         self, hidden_states: torch.Tensor, spec_step_idx: int

@@ -19,8 +19,8 @@ High-throughput, 100% lossless speculative decoding recipe for **Mistral 5 Nano 
 3. **Probabilistic Speculative Decoding (`N=3`, `T=0.7-0.8`):**
    - `int4_asym_g64` Marlin draft `lm_head` (`0.40 GiB`, full 262k vocabulary)
    - `bfloat16` `draft_logits` cache (fixes dtype mismatch & halves bandwidth)
-   - Probabilistic GPU Prompt-N-Gram (`min_n=4, max_n=5`) with exact point-mass override for `RejectionSampler`
-   - `draft_min_p` pre-temperature filtering + `draft_temperature_scale=0.9`
+   - `draft_temperature_scale=0.9` calibrated for KL-distilled EAGLE-3 3-Tap logits
+   - GPU Prompt-N-Gram lookup (`min_n=4, max_n=5`, active in `greedy` draft mode)
 
 ## Measured Performance (2x A100 80 GB PCIe-x4, `PP=2`, `210 W` Power Limit)
 

@@ -213,10 +213,10 @@ def dequantize_fp8_weight_to_bf16(
 
 @triton.jit
 def _unit_rms_norm_bf16_kernel(
-    x_ptr, y_ptr, sx, sy, D: tl.constexpr, EPS: tl.constexpr
+    x_ptr, y_ptr, sx, sy, D: tl.constexpr, BLOCK_D: tl.constexpr, EPS: tl.constexpr
 ):
     row = tl.program_id(0)
-    offs = tl.arange(0, 4096)
+    offs = tl.arange(0, BLOCK_D)
     mask = offs < D
     x = tl.load(x_ptr + row * sx + offs, mask=mask, other=0.0).to(tl.float32)
     rstd = tl.rsqrt(tl.sum(x * x, axis=0) / D + EPS)
@@ -227,12 +227,12 @@ def _unit_rms_norm_bf16_kernel(
 def _fused_3tap_cat_kernel(
     t0_ptr, t1_ptr, t2_ptr, out_ptr,
     s0, s1, s2, sout,
-    D: tl.constexpr, EPS: tl.constexpr,
+    D: tl.constexpr, BLOCK_D: tl.constexpr, EPS: tl.constexpr,
 ):
-    # grid = (T, 3); slot 0 (t0) is already unit-RMSNormed on PP0, slots 1 & 2 get unit-RMSNormed here.
+    # grid = (T, 3); slot 0 (t0) is already unit-RMSNormed, slots 1 & 2 get unit-RMSNormed here.
     row = tl.program_id(0)
     slot = tl.program_id(1)
-    offs = tl.arange(0, 4096)
+    offs = tl.arange(0, BLOCK_D)
     mask = offs < D
     if slot == 0:
         y = tl.load(t0_ptr + row * s0 + offs, mask=mask, other=0.0)
@@ -824,22 +824,28 @@ class MistralLarge5Model(nn.Module):
         self.sp_residual = make_sp_residual(vllm_config, self)
 
         self._wide_width = config.hidden_size * self.num_residual_streams
-        eagle3_patch_path = os.environ.get("VLLM_ML5_EAGLE3_PATCH", "")
+        eagle3_patch_path = os.environ.get("VLLM_ML5_EAGLE3_PATCH", "").strip()
+        if eagle3_patch_path and not os.path.isfile(eagle3_patch_path):
+            logger.warning(
+                "VLLM_ML5_EAGLE3_PATCH=%r does not exist; EAGLE-3 3-tap fusion disabled.",
+                eagle3_patch_path,
+            )
         self._has_eagle3_3tap = bool(eagle3_patch_path and os.path.isfile(eagle3_patch_path))
         self._mtp_fc_3tap_packed = None
         self._mtp_3tap_hidden_buf: torch.Tensor | None = None
         self._mtp_3tap_cat_buf: torch.Tensor | None = None
         self._mtp_tap0_buf: torch.Tensor | None = None
+        self._eagle3_block_d = triton.next_power_of_2(config.hidden_size)
         if self._has_eagle3_3tap:
             _cur_dev = f"cuda:{torch.cuda.current_device()}"
             max_tok = vllm_config.scheduler_config.max_num_batched_tokens
-            if not get_pp_group().is_last_rank:
+            if self.start_layer <= 2 < self.end_layer:
                 self._mtp_tap0_buf = torch.empty(
                     (max_tok, config.hidden_size),
                     dtype=torch.bfloat16,
                     device=_cur_dev,
                 )
-            else:
+            if get_pp_group().is_last_rank:
                 from safetensors import safe_open
                 with safe_open(eagle3_patch_path, framework="pt", device=_cur_dev) as sf:
                     if "mtp_fc_3tap.weight" in sf.keys():
@@ -890,7 +896,7 @@ class MistralLarge5Model(nn.Module):
                 config.hidden_size,
                 self.num_residual_streams,
                 self.residual_in_fp32,
-                with_eagle3_tap0=self._has_eagle3_3tap,
+                with_eagle3_tap0=self._has_eagle3_3tap and get_pp_group().world_size > 1,
             )
         )
 
@@ -959,7 +965,7 @@ class MistralLarge5Model(nn.Module):
                     t0_out = self._mtp_tap0_buf[: raw_t0.shape[0]]
                     _unit_rms_norm_bf16_kernel[(raw_t0.shape[0],)](
                         raw_t0, t0_out, raw_t0.stride(0), t0_out.stride(0),
-                        D=self.config.hidden_size, EPS=self.config.rms_norm_eps, num_warps=8,
+                        D=self.config.hidden_size, BLOCK_D=self._eagle3_block_d, EPS=self.config.rms_norm_eps, num_warps=8,
                     )
                     tap0 = t0_out
                 elif idx == 20:
@@ -998,7 +1004,7 @@ class MistralLarge5Model(nn.Module):
             _fused_3tap_cat_kernel[(T, 3)](
                 tap0, tap1_raw, output, h_cat,
                 tap0.stride(0), tap1_raw.stride(0), output.stride(0), h_cat.stride(0),
-                D=self.config.hidden_size, EPS=self.config.rms_norm_eps, num_warps=8,
+                D=self.config.hidden_size, BLOCK_D=self._eagle3_block_d, EPS=self.config.rms_norm_eps, num_warps=8,
             )
             mqw, msc, mzp, n3, k3, apply_int4, wtype = self._mtp_fc_3tap_packed
             delta = apply_int4(h_cat, mqw, msc, mzp, None, wtype, n3, k3)

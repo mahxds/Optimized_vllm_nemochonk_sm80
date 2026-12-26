@@ -780,7 +780,12 @@ class MistralLarge5MTP(nn.Module, SupportsMultiModalEmbeddings):
             mtp_weights = (
                 (name, w) for name, w in weights if self.is_checkpoint_tensor_used(name)
             )
-        eagle3_patch_path = os.environ.get("VLLM_ML5_EAGLE3_PATCH", "")
+        eagle3_patch_path = os.environ.get("VLLM_ML5_EAGLE3_PATCH", "").strip()
+        if eagle3_patch_path and not os.path.isfile(eagle3_patch_path):
+            logger.warning(
+                "VLLM_ML5_EAGLE3_PATCH=%r not found; using stock MTP weights.",
+                eagle3_patch_path,
+            )
         if eagle3_patch_path and os.path.isfile(eagle3_patch_path):
             from safetensors import safe_open
             overlay: dict[str, torch.Tensor] = {}
