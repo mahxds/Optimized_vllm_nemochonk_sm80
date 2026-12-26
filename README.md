@@ -24,6 +24,8 @@ High-throughput, 100% lossless speculative decoding recipe for **Mistral 5 Nano 
 
 ## Measured Performance (2x A100 80 GB PCIe-x4, `PP=2`, `210 W` Power Limit)
 
+CAREFULL ALL REAL WORLD SPEEDS ARE HIGHER THE THESE RESULTS
+
 All benchmarks measured at realistic daily-use sampling (`T=0.7` and `T=0.8 + min_p=0.005`, `reasoning_effort=low`, `800` tokens `C=1`, `2400` tokens `C=4`, `~37.2 / 35.5 GiB` VRAM):
 
 | Workload | Throughput |
