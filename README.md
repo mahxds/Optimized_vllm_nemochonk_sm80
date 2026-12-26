@@ -48,8 +48,15 @@ docker build -t vllm_nemochonk_public:latest .
 MODEL_DIR=/path/to/NemoChonk-Nano-95B-A7B-Preview GPUS=0,1 ./start.sh
 ```
 
+## Disclaimer & Use at Your Own Risk
+
+This repository contains **experimental** CUDA, Triton, and Python patches for vLLM. It is provided **"AS IS"**, without warranty of any kind, express or implied.
+
+- **Use at your own risk:** No liability is assumed for crashes, silent output corruption, hardware wear, or any other damages arising from using these patches or scripts.
+- **No model weights included:** This repository does **not** distribute any model weights. The target model and EAGLE-3 3-Tap weights are downloaded separately from Hugging Face and are subject to their own licenses.
+
 ## Credits & Licenses
 
-- Base engine: [vLLM](https://github.com/vllm-project/vllm) (Apache-2.0)
-- Target model: [Mistral AI — NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
-- EAGLE-3 3-Tap MTP weights & 3-tap design: [andginja/Mistral-5-Nano-95B-A7B-EAGLE3-3Tap](https://huggingface.co/andginja/Mistral-5-Nano-95B-A7B-EAGLE3-3Tap) / [andginja/spark.cu](https://github.com/andginja/spark.cu)
+- **Patches & scripts in this repository:** Licensed under **Apache-2.0** (see `LICENSE`). Files under `patches/vllm/` are **modified versions** of upstream [vLLM](https://github.com/vllm-project/vllm) source files (Apache-2.0; original copyright headers preserved).
+- **Target model (not included):** [Mistral AI — NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) — subject to the **Mistral 5 Ecosystem Open-Weight License** (Attribution: `2026 - Mistral`).
+- **EAGLE-3 3-Tap MTP weights & 3-tap design (not included):** [andginja/Mistral-5-Nano-95B-A7B-EAGLE3-3Tap](https://huggingface.co/andginja/Mistral-5-Nano-95B-A7B-EAGLE3-3Tap) (Mistral 5 Ecosystem Open-Weight License) and [andginja/spark.cu](https://github.com/andginja/spark.cu) (MIT).
