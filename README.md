@@ -1,5 +1,8 @@
 # vLLM NemoChonk-Nano (Mistral 5 Nano 95B-A7B) — A100 SM80 + Fused EAGLE-3 3-Tap Recipe
 
+yeah all text after this is ai generated,to lazy at the moment since it's holidays. But enjoy.
+I get speed around 180-280 single stream when generating the voxel world benchmark and 600-800tk/s with 6 streams parallel. I guess it would be faster for people with x16 mod and both cards on one CPU socket and pcigen4.  I've only got x4 PCI gen 3 and they are split on 2 cpu sockets .  now enjoy ai talking.
+
 High-throughput, 100% lossless speculative decoding recipe for **Mistral 5 Nano (`NemoChonk-Nano-95B-A7B`)** on **2x NVIDIA A100 80 GB (SM80, PCIe, `PP=2`)**, built on top of official vLLM nightly.
 
 ## Key Optimizations Included
