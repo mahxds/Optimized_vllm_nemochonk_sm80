@@ -1,0 +1,7 @@
+{
+  "side_all_reduce_max_tokens": 0,
+  "green_min_tokens": 1000000000,
+  "clc_min_tokens": 1000000000,
+  "max_tokens": 96,
+  "main_stream_priority": false
+}

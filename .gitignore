@@ -1,0 +1,5 @@
+.cache/
+eagle3/*.safetensors
+__pycache__/
+*.pyc
+.env

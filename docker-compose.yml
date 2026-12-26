@@ -1,0 +1,54 @@
+services:
+  vllm-nemochonk:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: vllm_nemochonk_public:latest
+    container_name: vllm_nemochonk_public
+    restart: unless-stopped
+    ipc: host
+    shm_size: 16g
+    ulimits:
+      memlock: -1
+      nofile: 65536
+    ports:
+      - "${PORT:-8080}:8080"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0", "1"]
+              capabilities: [gpu]
+    environment:
+      - VLLM_ML5_EAGLE3_PATCH=/eagle3/eagle3_v10_crown.safetensors
+      - VLLM_MTP_NGRAM_LOOKUP=1
+      - VLLM_MTP_NGRAM_MIN=4
+      - VLLM_MTP_NGRAM_MAX=5
+    volumes:
+      - "${MODEL_DIR:?Set MODEL_DIR}:/model:ro"
+      - "${EAGLE3_DIR:-./eagle3}:/eagle3:ro"
+      - "${CACHE_DIR:-./.cache}/vllm:/root/.cache"
+      - "${CACHE_DIR:-./.cache}/triton:/root/.triton"
+    command:
+      - /model
+      - --host=0.0.0.0
+      - --port=8080
+      - --served-model-name=${SERVED_MODEL_NAME:-nemochonk-nano}
+      - --tokenizer-mode=mistral
+      - --config-format=mistral
+      - --load-format=mistral
+      - -tp=1
+      - -pp=2
+      - --max-model-len=262144
+      - --max-num-seqs=8
+      - --kv-cache-dtype=fp8_ds_mla
+      - --gpu-memory-utilization=0.52
+      - --max-num-batched-tokens=8192
+      - --sparse-indexer-topk-backend=auto
+      - --compilation-config={"prefill_cudagraph_capture_token_sizes":[1,2,4,8,16,32,64,128,256,384,512,768,1024,1408,2048,2816]}
+      - --speculative-config={"method":"mtp","num_speculative_tokens":3,"draft_sample_method":"probabilistic","draft_temperature_scale":0.9}
+      - --async-scheduling
+      - --reasoning-parser=mistral
+      - --enable-auto-tool-choice
+      - --tool-call-parser=mistral
