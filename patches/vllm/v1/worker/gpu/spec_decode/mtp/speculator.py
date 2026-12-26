@@ -148,9 +148,25 @@ class MTPSpeculator(TargetDependentARSpeculator):
             and HAS_TRITON
             and self.num_speculative_steps > 0
         ):
-            self._ngram_min_n = max(1, int(os.environ.get("VLLM_MTP_NGRAM_MIN", "3")))
+            def _parse_ngram_env(var_name: str, default: int) -> int:
+                raw = os.environ.get(var_name)
+                if raw is None or raw.strip() == "":
+                    return default
+                try:
+                    return int(raw.strip())
+                except ValueError:
+                    logger.warning(
+                        "Invalid %s=%r; falling back to default %d.",
+                        var_name,
+                        raw,
+                        default,
+                    )
+                    return default
+
+            self._ngram_min_n = max(1, min(64, _parse_ngram_env("VLLM_MTP_NGRAM_MIN", 3)))
             self._ngram_max_n = max(
-                self._ngram_min_n, int(os.environ.get("VLLM_MTP_NGRAM_MAX", "5"))
+                self._ngram_min_n,
+                min(64, _parse_ngram_env("VLLM_MTP_NGRAM_MAX", 5)),
             )
             L = vllm_config.model_config.max_model_len
             self._ngram_max_model_len = L
